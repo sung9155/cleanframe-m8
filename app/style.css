@@ -603,3 +603,5 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000}
 /* Tizen 6.5 webkit: force correct rounded-corner clipping on the glass focus plate (bottom corners were square without a mask layer) */
 .ph-plate{-webkit-mask-image:-webkit-radial-gradient(white,white)}
 .ph-plate>.ph-field,.ph-plate>.ph-veil{border-radius:inherit}
+/* Wide list focus: a glass bar that bleeds off the left edge and dissolves at mid-screen. Both ends fade symmetrically via this one mask; the left fade (0-27%) falls off-screen since the plate starts at left:-356px (span -356..960, mid-screen). */
+.ph-plate.is-wide{left:-356px;-webkit-mask-image:linear-gradient(to right,transparent,#fff 27%,#fff 73%,transparent)}

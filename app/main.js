@@ -1332,6 +1332,7 @@
      Reuse the hidden group for the next label; never animate plate width or position. */
   function renderPhotoPlate(id, width, height, y, state) {
     var key = id + '|' + width + '|' + height + '|' + y, plateEl, fieldEl;
+    var fx = / is-wide(\s|$)/.test(' ' + state) ? -356 : 112; // wide list plate bleeds off the left edge; field samples from the same x
     if (key !== photoPlateKey) {
       phPlates[photoPlateIndex].className = phPlates[photoPlateIndex].className.replace(' is-current', '') + ' is-outgoing';
       photoPlateIndex = 1 - photoPlateIndex;
@@ -1339,11 +1340,11 @@
       plateEl.className = 'ph-plate is-preparing';
       plateEl.style.width = width + 'px'; plateEl.style.height = height + 'px';
       plateEl.style.transform = 'translate3d(0,' + y + 'px,0)';
-      fieldTransform(fieldEl, 112, y, width, height);
+      fieldTransform(fieldEl, fx, y, width, height);
       plateEl.offsetWidth; // Establish zero opacity before the incoming crossfade.
       photoPlateKey = key;
     }
-    fieldTransform(phFields[photoPlateIndex], 112, y, width, height);
+    fieldTransform(phFields[photoPlateIndex], fx, y, width, height);
     phPlates[photoPlateIndex].className = 'ph-plate is-current' + (state ? ' ' + state : '');
   }
   function fieldTransform(el, x, y, width, height) {
@@ -1366,7 +1367,7 @@
       scroll.photo = first;
     }
     off = first * pitch; slot = anchor - first;
-    width = items[anchor] ? listPlateWidth(items[anchor].id, compact) : 360;
+    width = compact ? (items[anchor] ? listPlateWidth(items[anchor].id, compact) : 360) : 1316;
     phList.className = 'ph-list' + (compact ? ' is-compact' : '');
     phList.style.height = PH_HEIGHT + 'px';
     phRows.style.top = (compact ? 72 : 148) + 'px';
@@ -1391,7 +1392,7 @@
     phRows.style.transform = 'translate3d(0,' + (-off) + 'px,0)';
     y = (compact ? PH_COMPACT_TOP + 2 : PH_TOP + 1) + slot * pitch;
     plateState = !n || hs.zone === null ? '' : hs.lifted ? 'on-lift' : S.c.focus === 'glass' && rowFocus ? 'on-focus' : S.c.focus === 'glass' && remembered ? 'on-sel' : '';
-    renderPhotoPlate(items[anchor] ? items[anchor].id : '', width, compact ? 88 : 134, y, plateState);
+    renderPhotoPlate(items[anchor] ? items[anchor].id : '', width, compact ? 88 : 134, y, plateState + (!compact && plateState ? ' is-wide' : ''));
     if (compact && !hs.lifted && (hs.zone === 'tiles' || hs.zone === 'act') && items[anchor]) {
       s = hs.arr.slots[anchor]; label = (s.removed ? 'Restore ' : 'Remove ') + app(s.id).name; aw = actionWidth(label);
       setHTML(phAction, '<span>' + esc(label) + '</span>');

@@ -47,7 +47,7 @@
   var LOOK_VALUES = { bg: ['dark', 'light', 'photo'], layout: ['list'], apps: ['icons', 'both', 'text'], font: Object.keys(FONTS).filter(function (id) { return id === 'manrope' || PRIVATE_FONTS.indexOf(id) >= 0; }), controls: ['icons', 'both', 'text'], focus: ['type', 'glass'], material: ['soft', 'frost', 'tint'] };
   var LOOK_NAMES = { bg: 'Background', layout: 'Layout', apps: 'Apps', font: 'Font', controls: 'Home controls', focus: 'Focus', material: 'Material' };
   var VALUE_NAMES = { dark: 'Dark', light: 'Light', photo: 'Photo', list: 'List', dock: 'Dock', type: 'Type', glass: 'Glass', soft: 'Soft', frost: 'Frost', tint: 'Clear tint', icons: 'Icons', both: 'Icons and text', text: 'Text' };
-  var UTIL = { art: ['Art Mode', 'art'], apps: ['All apps', 'apps'], arrange: ['Arrange', 'arrange'], settings: ['Settings', 'settings'], samsung: ['Samsung Home', 'home'] };
+  var UTIL = { art: ['Art Mode', 'art'], apps: ['All apps', 'apps'], arrange: ['Arrange', 'arrange'], settings: ['Settings', 'settings'], samsung: ['Samsung Home', 'home'], airplay: ['AirPlay', 'airplay'] };
   var MSG = {
     leave: { title: 'Leave Home?', line: 'Open Samsung Home?', note: '', actions: [['stay', 'Stay'], ['samsung', 'Samsung Home']] }
   };
@@ -57,6 +57,7 @@
     arrange: '<path d="M4 8.5h14M15 5.5l3 3-3 3M20 15.5H6M9 12.5l-3 3 3 3"/>',
     settings: '<path d="m9 3-.6 2.4-2 1.2L4 6l-2 3.5L3.8 11v2L2 14.5 4 18l2.4-.6 2 1.2L9 21h6l.6-2.4 2-1.2 2.4.6 2-3.5-1.8-1.5v-2L22 9.5 20 6l-2.4.6-2-1.2L15 3Z"/><circle cx="12" cy="12" r="3.2"/>',
     home: '<path d="M4 11 12 4.5l8 6.5v8a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1Z"/>',
+    airplay: '<rect x="3.5" y="5" width="17" height="11" rx="2"/><path d="m8 20.5 4-4 4 4Z"/>',
     undo: '<path d="M9 6 5 10l4 4"/><path d="M5 10h9.5a4.5 4.5 0 0 1 0 9H11"/>',
     check: '<path d="m5.5 12.5 4 4 9-9"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -491,7 +492,7 @@
   }
 
   /* ---------- Navigation targets ---------- */
-  function utils() { return ['apps', 'settings', 'samsung']; }
+  function utils() { return ['apps', 'airplay', 'settings', 'samsung']; }
   /* prev/next run along the apps; out goes to the controls, inn comes back (or to a per-app action). */
   function axes() {
     var v = S.c.layout === 'list';
@@ -501,6 +502,7 @@
     if (u === 'art') perform('Art Mode', FrameDevice.art);
     else if (u === 'apps') openApps();
     else if (u === 'samsung') perform('Samsung Home', FrameDevice.home);
+    else if (u === 'airplay') perform('AirPlay', function (done) { FrameDevice.launchApp('com.samsung.tv.airplay-app-2', done); });
     else openSettings();
   }
   function addAppsRoute() { openEditor('home'); }
@@ -1056,9 +1058,49 @@
     renderAppFocusName(hs);
   }
 
+  /* Weather: Open-Meteo current conditions for a fixed city (no API key, no location access).
+     Korean text labels instead of emoji (TV lacks a colour-emoji font). */
+  var WEATHER = { lat: 37.2636, lon: 127.0286, data: null, timer: 0 };
+  function weatherLabel(code) {
+    if (code === 0) return '맑음';
+    if (code <= 2) return '대체로 맑음';
+    if (code === 3) return '흐림';
+    if (code === 45 || code === 48) return '안개';
+    if (code >= 51 && code <= 57) return '이슬비';
+    if (code >= 61 && code <= 67) return '비';
+    if (code >= 71 && code <= 77) return '눈';
+    if (code >= 80 && code <= 82) return '소나기';
+    if (code >= 85 && code <= 86) return '눈';
+    if (code >= 95) return '뇌우';
+    return '';
+  }
+  function fetchWeather() {
+    if (!window.fetch) return;
+    try {
+      fetch('https://api.open-meteo.com/v1/forecast?latitude=' + WEATHER.lat + '&longitude=' + WEATHER.lon + '&current=temperature_2m,weather_code&timezone=auto')
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (j && j.current && typeof j.current.temperature_2m === 'number') {
+            WEATHER.data = { temp: j.current.temperature_2m, code: j.current.weather_code };
+            if (top().id === 'home' || isSettingsDetail(top())) renderCaption(top(), homeState(top()));
+          }
+        })['catch'](function () {});
+    } catch (e) {}
+  }
+  function greetingText() {
+    var h = new Date().getHours();
+    if (h >= 5 && h < 12) return '좋은 아침이에요';
+    if (h >= 12 && h < 18) return '좋은 오후예요';
+    if (h >= 18 && h < 23) return '좋은 저녁이에요';
+    return '편안한 밤 되세요';
+  }
+  function dateText() {
+    var d = new Date(), days = ['일', '월', '화', '수', '목', '금', '토'];
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + days[d.getDay()] + '요일';
+  }
   function clockText() {
-    var d = new Date(), h = d.getHours() % 12 || 12, m = d.getMinutes();
-    return h + ':' + (m < 10 ? '0' : '') + m;
+    var d = new Date(), h = d.getHours(), m = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
   }
   function clockHtml() {
     var text = clockText(), metrics = fontMetrics[homeFont()];
@@ -1066,7 +1108,11 @@
     return text.replace(/[0-9]/g, function (digit) { return '<span class="clock-digit">' + digit + '</span>'; });
   }
   function renderCaption(t, hs) {
-    var html = '<span class="clock">' + clockHtml() + '</span>';
+    var info = dateText(), w = WEATHER.data;
+    if (w) info += '  ·  ' + Math.round(w.temp) + '° ' + weatherLabel(w.code);
+    var html = '<span class="cap-greeting">' + esc(greetingText()) + '</span>'
+      + '<span class="clock">' + clockHtml() + '</span>'
+      + '<span class="cap-line cap-info">' + esc(info) + '</span>';
     if (S.c.apps !== 'icons' && hs.items[hs.i] && (S.c.layout === 'list' ? photoLabel(hs.items[hs.i].id, false).size < 88 || photoLabel(hs.items[hs.i].id, false).ellipsis : hs.zone === 'apps' && reducedDockLabel(hs.items[hs.i].id))) html += '<span class="cap-line full-name">' + esc(app(hs.items[hs.i].id).name) + '</span>';
     setHTML(caption, html);
   }
@@ -1837,11 +1883,11 @@
   });
   document.addEventListener('keyup', function (ev) { delete heldKeys[ev.keyCode]; });
   window.addEventListener('blur', function () { heldKeys = {}; });
-  window.addEventListener('focus', function () { release(); focusStage(); after(); updateClock(); });
+  window.addEventListener('focus', function () { release(); focusStage(); after(); updateClock(); fetchWeather(); });
   document.addEventListener('visibilitychange', function () {
     heldKeys = {};
     if (document.hidden) { pauseRotation(); clearTimeout(clockTimer); }
-    else { release(); after(); updateClock(); focusStage(); }
+    else { release(); after(); updateClock(); focusStage(); fetchWeather(); }
   });
   window.addEventListener('resize', fit);
 
@@ -1880,5 +1926,6 @@
   initialise();
   setLook({}, { transient: true, startup: true });
   norm(); render(); fit(); focusStage(); updateClock(); syncRotation();
+  fetchWeather(); WEATHER.timer = setInterval(fetchWeather, 1800000);
   refreshCatalog(); /* discover installed apps on boot so native colour icons appear without opening All apps */
 })();

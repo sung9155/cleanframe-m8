@@ -39,6 +39,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000}
 .clock,.cap-title{font-size:48px;line-height:64px;font-weight:500;letter-spacing:-1.5px;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.22)}
 .clock{font-variant-numeric:tabular-nums}
 .cap-line{max-width:100%;font-size:30px;line-height:40px;font-weight:500;letter-spacing:-.2px;color:rgba(255,255,255,.88);text-shadow:0 1px 2px rgba(0,0,0,.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap-greeting{font-size:28px;line-height:36px;font-weight:500;letter-spacing:-.2px;opacity:.82;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.cap-info{opacity:.9;font-variant-numeric:tabular-nums}
 .warn{display:inline-flex;gap:12px;align-items:flex-start;color:var(--warn)}
 .warn .ico{width:30px;height:30px;margin-top:5px}
 .error-chip{padding:6px 14px;color:var(--warn);white-space:nowrap}

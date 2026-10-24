@@ -31,6 +31,30 @@ App identity: package `nClrkHome1`, app id `nClrkHome1.FrameHome`.
     `com.samsung.tv.ambientfte`) fails to launch (`400`). The M8 is a monitor and
     has no working Frame-style Art Mode, so the dead button was dropped.
 
+## Home widgets and shortcuts
+
+- **Weather** (top caption): current conditions for a fixed city (Suwon,
+  37.2636/127.0286) from Open-Meteo — no API key, no location access. Korean
+  text labels (맑음/흐림/비/눈…) instead of emoji because the TV has no colour
+  emoji font. Refreshes every 30 min and on window focus. Requires the
+  `internet` privilege **and** `<access origin="*">` in config.xml — the privilege
+  alone is not enough; without `<access>` the web app's fetch is blocked.
+- **Clock / date / greeting**: 24-hour clock, Korean date (10월 24일 금요일) and a
+  time-of-day greeting in the caption.
+- **AirPlay** utility (`com.samsung.tv.airplay-app-2`) — launches the AirPlay
+  receiver. Verified working on the M8.
+
+## External input switching — not possible from this app
+
+Direct HDMI / USB-C source switching cannot be done from the `.wgt` launcher on
+the M8: the source apps (`org.tizen.SMSourceAPP`, `com.samsung.tv.coba.pconscreen`,
+`org.tizen.UsbSyncDisplay`, …) refuse a plain launch (`400`), there is no external-input
+web API and no callable app-control operation, and the only page-jump path
+(`com.samsung.tv.csfs` `switch_page`) lives inside compiled binaries behind
+system privilege. The M8 is a consumer monitor; this is a platform limitation,
+not a code one. Reach external inputs through the **Samsung Home** shortcut (its
+source/connection list) instead; AirPlay has its own working tile.
+
 ## Home-button / power-on binding (native)
 
 `scripts/native-home/` binds the physical **Home button** and **power-on** to

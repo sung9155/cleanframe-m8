@@ -67,9 +67,13 @@ verification and auto-rollback on failure:
 - `db/appfw/home_appid` → `nClrkHome1.FrameHome`
 - `db/menu/smart_hub/ontvsetting/auto_start` → `1`
 
-**M8 adaptations vs upstream:** firmware guard set to `T-PTMWWC-1720.7`; the
-helper is compiled for **netcoreapp3.1** (the newest .NET runtime present on the
-M8 is 3.1.3 — there is no .NET 6). Shell scripts must use LF line endings.
+**M8 adaptations vs upstream:** the helper's platform guard checks
+`/etc/os-release` at runtime (requires `ID=tizen` with readable `BUILD_ID` and
+`VERSION_ID`) plus a 32-bit ARM / SDK UID 901 assertion, and pre-flights the
+setter libraries and symbols before any write, so it fails cleanly instead of
+hardcoding one firmware build. The helper is compiled for **netcoreapp3.1** (the
+newest .NET runtime present on the M8 is 3.1.3 — there is no .NET 6). Shell
+scripts must use LF line endings.
 
 **Verified on-device (2026-10-24):** Home button returns to the launcher, and a
 full power-off → power-on boots straight into the launcher.

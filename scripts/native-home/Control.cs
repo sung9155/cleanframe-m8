@@ -29,10 +29,14 @@ class Control {
  static void SetHome(string value){if(app_operation_set_current_app(Operation,value)!=0||Home()!=value)throw new Exception("Home operation write/readback failed");}
  static void Restore(Snapshot s){SetHome(s.Home);foreach(var k in Keys)SetString(k,s.Strings[k]);SetAuto(s.Autostart);}
  static void CheckSnapshot(Snapshot s){if(s==null||string.IsNullOrWhiteSpace(s.Home)||s.Strings==null||s.Strings.Count!=Keys.Length||(s.Autostart!=0&&s.Autostart!=1))throw new Exception("Invalid original snapshot");foreach(var k in Keys)if(!s.Strings.ContainsKey(k)||string.IsNullOrWhiteSpace(s.Strings[k]))throw new Exception("Missing original setting: "+k);}
+ static void RequireTizen(){var os=new Dictionary<string,string>();foreach(var line in File.ReadAllLines("/etc/os-release")){int i=line.IndexOf('=');if(i>0)os[line.Substring(0,i)]=line.Substring(i+1).Trim('"');}string id,build,ver;if(!os.TryGetValue("ID",out id)||id!="tizen"||!os.TryGetValue("BUILD_ID",out build)||string.IsNullOrWhiteSpace(build)||!os.TryGetValue("VERSION_ID",out ver)||string.IsNullOrWhiteSpace(ver))throw new Exception("Expected Tizen with readable firmware and OS version metadata");}
+ static readonly Dictionary<string,string[]> WriteDeps=new Dictionary<string,string[]>{{"libvconf.so.0",new[]{"vconf_get_str","vconf_get_int","vconf_set_str","vconf_set_int"}},{"libcapi-appfw-app-operation-tv.so.0",new[]{"app_operation_set_current_app"}}};
+ // ponytail: pre-flight only the setter libraries/symbols so apply/restore fail cleanly before any write on a firmware that lacks them. libc/aul/bundle/app-context resolve via Query() before the first write; bare "libc" is excluded because TryLoad wants the real soname (libc.so.6) and getuid() already proved it loads.
+ static void RequireExports(){foreach(var dep in WriteDeps){IntPtr h;if(!NativeLibrary.TryLoad(dep.Key,out h))throw new Exception("Required library unavailable: "+dep.Key);try{foreach(var sym in dep.Value){IntPtr a;if(!NativeLibrary.TryGetExport(h,sym,out a)||a==IntPtr.Zero)throw new Exception("Required function unavailable: "+sym+" in "+dep.Key);}}finally{NativeLibrary.Free(h);}}}
  static int Main(string[] args){
   try{
-   if(IntPtr.Size!=4||getuid()!=901)throw new Exception("Expected 32-bit SDK user, no root");
-   var info=File.ReadAllText("/etc/prd_info.ini");if(!info.Contains("Version=T-PTMWWC-1720.7;"))throw new Exception("Unexpected firmware");
+   if(IntPtr.Size!=4||RuntimeInformation.ProcessArchitecture!=Architecture.Arm||getuid()!=901)throw new Exception("Expected 32-bit ARM SDK user, no root");
+   RequireTizen();RequireExports();
    if(args.Length==1&&args[0]=="query"){Console.WriteLine("CLEANFRAME_HOME_JSON="+JsonSerializer.Serialize(Query()));return 0;}
    if(args.Length!=2||(args[0]!="apply"&&args[0]!="restore"))throw new Exception("Use query, apply SNAPSHOT, or restore SNAPSHOT");
    var original=JsonSerializer.Deserialize<Snapshot>(File.ReadAllText(args[1]));CheckSnapshot(original);var before=Query();
